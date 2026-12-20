@@ -577,9 +577,9 @@ def _rotulo(b, p):
     return f"{p['numero']}/{p['n_parcelas']}"
 
 
-def relatorio_cliente(b, cid):
+def relatorio_cliente(b, cid, larg=40):
     c = b.cliente(cid)
-    L = 40
+    L = larg
     out = ["EXTRATO DO CLIENTE", "=" * L, c["nome"]]
     if c["telefone"]:
         out.append(f"Tel: {c['telefone']}")
@@ -619,8 +619,8 @@ def relatorio_cliente(b, cid):
     return "\n".join(out)
 
 
-def relatorio_vendas(b, d1, d2):
-    L = 40
+def relatorio_vendas(b, d1, d2, larg=40):
+    L = larg
     vs = list(reversed(b.vendas(d1, d2)))
     out = ["RELATÓRIO DE VENDAS", "=" * L,
            f"Período: {data_br(d1)} a {data_br(d2)}", "=" * L]
@@ -662,8 +662,8 @@ def relatorio_vendas(b, d1, d2):
     return "\n".join(out)
 
 
-def relatorio_recebimentos(b, d1, d2):
-    L = 40
+def relatorio_recebimentos(b, d1, d2, larg=40):
+    L = larg
     rs = b.recebimentos(d1, d2)
     out = ["RELATÓRIO DE RECEBIMENTOS", "=" * L,
            f"Período: {data_br(d1)} a {data_br(d2)}", "=" * L]
@@ -687,8 +687,8 @@ def relatorio_recebimentos(b, d1, d2):
     return "\n".join(out)
 
 
-def relatorio_aberto(b):
-    L = 40
+def relatorio_aberto(b, larg=40):
+    L = larg
     ps = b.parcelas("abertas")
     out = ["CONTAS A RECEBER", "=" * L, f"Posição em {data_br(hoje())}",
            "=" * L]
@@ -712,8 +712,8 @@ def relatorio_aberto(b):
     return "\n".join(out)
 
 
-def relatorio_geral(b):
-    L = 40
+def relatorio_geral(b, larg=40):
+    L = larg
     r = b.resumo_geral()
     i, f = inicio_mes(), fim_mes()
     out = ["RELATÓRIO GERAL", "=" * L, f"Emitido em {data_br(hoje())}", "=" * L,

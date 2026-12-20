@@ -9,8 +9,8 @@ Aplicativo Android para quem vende por conta própria (roupas, cosméticos, joia
 - Baixa de parcela com valor total ou parcial, data (escolhida no calendário) e meio de pagamento. Dá para desfazer um pagamento lançado por engano e mudar o vencimento de uma parcela.
 - Recebimento de qualquer valor: na tela do cliente, "Receber pagamento" aceita um valor livre e abate das parcelas mais antigas para as mais novas, mesmo que sejam de compras diferentes. Na baixa de uma parcela, o que passar do valor dela vai para as próximas.
 - Recibo e cobrança pelo WhatsApp: o app abre a conversa do cliente com a mensagem pronta (parcelas em aberto, total e chave Pix).
-- Cupom de venda com a sua logo, nome da loja, itens, parcelas e Pix. Sai como imagem para mandar pelo WhatsApp ou como texto.
-- Relatórios: geral (a receber, em atraso, vendas e recebimentos dos últimos 6 meses, maiores devedores), contas a receber, extrato por cliente, vendas por período (com totais por categoria e maiores compradores) e recebimentos por período (separados por meio de pagamento). Cada relatório pode ser compartilhado como texto ou imagem.
+- Cupom de venda com a sua logo, nome da loja, itens, parcelas e Pix. Sai em PDF (página estreita, tipo bobina), como imagem ou como texto, à escolha.
+- Relatórios: geral (a receber, em atraso, vendas e recebimentos dos últimos 6 meses, maiores devedores), contas a receber, extrato por cliente, vendas por período (com totais por categoria e maiores compradores) e recebimentos por período (separados por meio de pagamento). Cada relatório pode ser enviado em PDF (folha A4 com a logo e número de página), como imagem ou como texto.
 - Planilhas CSV de vendas, parcelas e clientes, que abrem no Excel ou no Google Planilhas.
 - Backup em um arquivo .zip (dados e logo), para guardar no Drive ou trocar de celular.
 
@@ -44,6 +44,7 @@ Para atualizar, instale o APK novo por cima. Os dados continuam lá, desde que o
 ## Estrutura
 
 - `main.py`: telas e integração com o Android (logo, compartilhar, WhatsApp, backup).
+- `pdfmini.py` e `documentos.py`: geração dos PDFs em Python puro, sem biblioteca externa.
 - `db.py`: banco SQLite, cálculo de parcelas, relatórios e planilhas. Valores guardados em centavos.
 - `androidstorage4kivy/`: biblioteca (licença MIT) para escolher arquivos e compartilhar no Android.
 - `buildozer.spec`: configuração do APK (nome, ícone, versões do Android).

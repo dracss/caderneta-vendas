@@ -6,7 +6,7 @@ source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,ttf,txt
 source.exclude_dirs = bin,saida,.github,teste
 source.exclude_patterns = *.db,*.md
-version = 1.2
+version = 1.3
 
 requirements = python3,kivy==2.3.0,sqlite3,pyjnius,android
 

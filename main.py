@@ -993,16 +993,38 @@ KV = r"""
                     color: hx('#212121')
         BoxLayout:
             size_hint_y: None
-            height: dp(66)
-            padding: dp(8)
-            spacing: dp(8)
-            Botao:
-                text: 'Compartilhar'
-                on_release: root.compartilhar()
-            BotaoSec:
-                text: 'Salvar imagem'
-                height: dp(50)
-                on_release: root.imagem()
+            height: dp(92)
+            padding: dp(8), dp(2), dp(8), dp(8)
+            spacing: dp(2)
+            orientation: 'vertical'
+            canvas.before:
+                Color:
+                    rgba: hx('#FFFFFF')
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+            Label:
+                text: 'Enviar como:'
+                font_size: '13sp'
+                color: hx('#757575')
+                size_hint_y: None
+                height: dp(26)
+                text_size: self.size
+                halign: 'left'
+                valign: 'middle'
+            BoxLayout:
+                spacing: dp(8)
+                Botao:
+                    text: 'PDF'
+                    on_release: root.pdf()
+                BotaoSec:
+                    text: 'Imagem'
+                    height: dp(50)
+                    on_release: root.imagem()
+                BotaoSec:
+                    text: 'Texto'
+                    height: dp(50)
+                    on_release: root.compartilhar()
 
 <TelaCupom>:
     BoxLayout:
@@ -1032,16 +1054,38 @@ KV = r"""
                             size: self.size
         BoxLayout:
             size_hint_y: None
-            height: dp(66)
-            padding: dp(8)
-            spacing: dp(8)
-            Botao:
-                text: 'Enviar imagem'
-                on_release: root.compartilhar_imagem()
-            BotaoSec:
-                text: 'Enviar texto'
-                height: dp(50)
-                on_release: root.compartilhar_texto()
+            height: dp(92)
+            padding: dp(8), dp(2), dp(8), dp(8)
+            spacing: dp(2)
+            orientation: 'vertical'
+            canvas.before:
+                Color:
+                    rgba: hx('#FFFFFF')
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+            Label:
+                text: 'Enviar como:'
+                font_size: '13sp'
+                color: hx('#757575')
+                size_hint_y: None
+                height: dp(26)
+                text_size: self.size
+                halign: 'left'
+                valign: 'middle'
+            BoxLayout:
+                spacing: dp(8)
+                Botao:
+                    text: 'PDF'
+                    on_release: root.compartilhar_pdf()
+                BotaoSec:
+                    text: 'Imagem'
+                    height: dp(50)
+                    on_release: root.compartilhar_imagem()
+                BotaoSec:
+                    text: 'Texto'
+                    height: dp(50)
+                    on_release: root.compartilhar_texto()
 
 <Amostra@Button>:
     background_normal: ''
@@ -1820,22 +1864,47 @@ class TelaRelatorio(Tela):
         d1 = d1 or db.inicio_mes()
         d2 = d2 or db.fim_mes()
         self.tipo = tipo
-        if tipo == "cliente":
-            txt = db.relatorio_cliente(b, cid)
-        elif tipo == "vendas":
-            txt = db.relatorio_vendas(b, d1, d2)
-        elif tipo == "recebimentos":
-            txt = db.relatorio_recebimentos(b, d1, d2)
-        elif tipo == "aberto":
-            txt = db.relatorio_aberto(b)
-        else:
-            txt = db.relatorio_geral(b)
+        self.params = (tipo, cid, d1, d2)
+        txt = self.gerar(40)
         cab = b.cfg("negocio")
         self.texto = cab + "\n" + txt
         self.ids.txt.text = self.texto
 
+    def gerar(self, larg):
+        b = App.get_running_app().db
+        tipo, cid, d1, d2 = self.params
+        if tipo == "cliente":
+            return db.relatorio_cliente(b, cid, larg)
+        if tipo == "vendas":
+            return db.relatorio_vendas(b, d1, d2, larg)
+        if tipo == "recebimentos":
+            return db.relatorio_recebimentos(b, d1, d2, larg)
+        if tipo == "aberto":
+            return db.relatorio_aberto(b, larg)
+        return db.relatorio_geral(b, larg)
+
     def compartilhar(self):
         App.get_running_app().compartilhar_texto(self.texto)
+
+    def pdf(self):
+        import documentos
+        app = App.get_running_app()
+        nomes = {"geral": "geral", "aberto": "contas_a_receber",
+                 "vendas": "vendas", "recebimentos": "recebimentos",
+                 "cliente": "extrato"}
+        nome = f"relatorio_{nomes.get(self.tipo, self.tipo)}_{hoje()}"
+        if self.tipo == "cliente":
+            c = app.db.cliente(self.params[1])
+            if c:
+                nome = "extrato_" + "_".join(c["nome"].split()[:2])
+        caminho = os.path.join(app.pasta_saida(), app.nome_arquivo(nome) + ".pdf")
+        try:
+            documentos.relatorio_pdf(app.db, self.gerar(72), caminho,
+                                     app.logo_px(), titulo=nome)
+        except Exception as e:
+            app.aviso(f"Erro ao gerar o PDF: {e}")
+            return
+        app.compartilhar_arquivo(caminho)
 
     def imagem(self):
         app = App.get_running_app()
@@ -1948,6 +2017,20 @@ class TelaCupom(Tela):
         self.ids.cupom.export_to_png(caminho, scale=2)
         app.compartilhar_arquivo(caminho)
 
+    def compartilhar_pdf(self):
+        import documentos
+        app = App.get_running_app()
+        v = app.db.venda(self.vid)
+        nome = app.nome_arquivo(f"cupom_{self.vid:05d}_"
+                                + "_".join(v["cliente"].split()[:2]))
+        caminho = os.path.join(app.pasta_saida(), nome + ".pdf")
+        try:
+            documentos.cupom_pdf(app.db, self.vid, caminho, app.logo_px())
+        except Exception as e:
+            app.aviso(f"Erro ao gerar o PDF: {e}")
+            return
+        app.compartilhar_arquivo(caminho)
+
     def compartilhar_texto(self):
         app = App.get_running_app()
         v = app.db.venda(self.vid)
@@ -2006,7 +2089,7 @@ class Caderneta(App):
     logo = StringProperty("")
     negocio = StringProperty("")
     subtitulo = StringProperty("")
-    versao = StringProperty("1.2")
+    versao = StringProperty("1.3")
 
     def build(self):
         self.title = "Caderneta de Vendas"
@@ -2613,6 +2696,31 @@ class Caderneta(App):
         self.whatsapp(pc["telefone"], "\n".join(linhas))
 
     # --------------------------------------------------- arquivos/Android
+    def nome_arquivo(self, s):
+        import unicodedata
+        s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+        s = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in s)
+        return s.strip("_") or "arquivo"
+
+    def logo_px(self):
+        """Pixels da logo para o PDF: (w, h, rgb, alfa) ou None."""
+        if not self.logo or not os.path.exists(self.logo):
+            return None
+        cache = getattr(self, "_logo_cache", None)
+        if cache and cache[0] == self.logo:
+            return cache[1]
+        try:
+            from kivy.core.image import Image as CoreImage
+            from pdfmini import rgba_para_pdf
+            tex = CoreImage(self.logo, nocache=True).texture
+            px = rgba_para_pdf(tex.width, tex.height, tex.pixels,
+                               de_baixo=tex.flip_vertical is False)
+        except Exception as e:
+            print("logo pdf:", e)
+            px = None
+        self._logo_cache = (self.logo, px)
+        return px
+
     def pasta_saida(self):
         if ANDROID:
             p = os.path.join(self.user_data_dir, "saida")
