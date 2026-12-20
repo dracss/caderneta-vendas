@@ -268,7 +268,8 @@ class Banco:
     # ------------------------------------------------------------ vendas
     def registrar_venda(self, cliente_id, data, itens, desconto_c=0,
                         forma="avista", meio="", entrada_c=0, n_parcelas=1,
-                        primeiro_venc=None, obs="", meio_entrada=None):
+                        primeiro_venc=None, obs="", meio_entrada=None,
+                        vencimentos=None):
         """itens: lista de dicts {descricao, categoria, qtd, unit_c}.
 
         À vista: gera uma parcela nº 0 já quitada.
@@ -333,11 +334,15 @@ class Banco:
                                  meio_entrada or meio))
                 pv = date.fromisoformat(primeiro_venc) if primeiro_venc \
                     else somar_meses(date.fromisoformat(d), 1)
+                if vencimentos and len(vencimentos) != n_parcelas:
+                    vencimentos = None
                 for i, v in enumerate(dividir_parcelas(total - entrada_c,
                                                        n_parcelas)):
+                    venc = (vencimentos[i] if vencimentos
+                            else somar_meses(pv, i).isoformat())
                     cur.execute("INSERT INTO parcelas(venda_id, numero,"
                                 " vencimento, valor_c) VALUES(?,?,?,?)",
-                                (vid, i + 1, somar_meses(pv, i).isoformat(), v))
+                                (vid, i + 1, venc, v))
             self.con.commit()
         except Exception:
             self.con.rollback()
@@ -444,6 +449,12 @@ class Banco:
                          " VALUES(?,?,?,?)", (pid, data or hoje(), v, meio))
         self.con.commit()
         return saldo - v
+
+    def alterar_vencimento(self, pid, iso):
+        date.fromisoformat(iso)
+        self.con.execute("UPDATE parcelas SET vencimento=? WHERE id=?",
+                         (iso, pid))
+        self.con.commit()
 
     def estornar_parcela(self, pid):
         """Desfaz todos os pagamentos de uma parcela."""

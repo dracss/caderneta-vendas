@@ -116,6 +116,42 @@ KV = r"""
             rectangle: self.x, self.y, self.width, self.height
             width: 1.2 if self.focus else 1
 
+<CampoData@Button>:
+    background_normal: ''
+    background_down: ''
+    background_color: hx('#FFFFFF') if self.state == 'normal' else hx('#EDE7F6')
+    color: hx('#212121')
+    font_size: '17sp'
+    size_hint_y: None
+    height: dp(48)
+    halign: 'left'
+    valign: 'middle'
+    text_size: self.size
+    padding: dp(12), 0, dp(50), 0
+    on_release: app.escolher_data(self)
+    canvas.after:
+        Color:
+            rgba: hx('#BDBDBD')
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+        Color:
+            rgba: app.cor
+        Line:
+            rounded_rectangle: self.right - dp(36), self.center_y - dp(10), dp(24), dp(21), dp(3)
+            width: 1.3
+        Rectangle:
+            pos: self.right - dp(36), self.center_y + dp(4)
+            size: dp(24), dp(7)
+        Rectangle:
+            pos: self.right - dp(31), self.center_y - dp(5)
+            size: dp(4), dp(4)
+        Rectangle:
+            pos: self.right - dp(26), self.center_y - dp(5)
+            size: dp(4), dp(4)
+        Rectangle:
+            pos: self.right - dp(21), self.center_y - dp(5)
+            size: dp(4), dp(4)
+
 <CampoTexto@TextInput>:
     multiline: True
     size_hint_y: None
@@ -606,9 +642,8 @@ KV = r"""
                     on_release: root.escolher_cliente()
                 Rotulo:
                     text: 'Data da venda'
-                Campo:
+                CampoData:
                     id: data
-                    hint_text: 'dd/mm/aaaa'
                 Cartao:
                     Titulo:
                         text: 'Adicionar produto'
@@ -684,7 +719,7 @@ KV = r"""
                         text: 'À vista'
                         group: 'forma'
                         state: 'down'
-                        on_state: root.parcelado = (self.state != 'down'); root.recalcular()
+                        on_state: root.parcelado = (self.state != 'down')
                     Aba:
                         id: ab_parc
                         text: 'Parcelado / fiado'
@@ -694,10 +729,13 @@ KV = r"""
                 Escolha:
                     id: meio
                     text: 'Dinheiro'
+                BoxLayout:
+                    id: caixa_parc
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
                 Cartao:
-                    opacity: 1 if root.parcelado else 0
-                    disabled: not root.parcelado
-                    height: self.minimum_height if root.parcelado else 0
+                    id: card_parc
                     BoxLayout:
                         size_hint_y: None
                         height: dp(70)
@@ -721,17 +759,22 @@ KV = r"""
                                 id: nparc
                                 text: '2'
                                 values: [str(i) for i in range(1, 25)]
-                                on_text: root.recalcular()
+                                on_text: root.regerar_vencs()
                     Rotulo:
-                        text: '1º vencimento'
+                        text: 'Data do 1º vencimento'
                         font_size: '13sp'
-                    Campo:
+                    CampoData:
                         id: venc
-                        hint_text: 'dd/mm/aaaa'
-                        on_text: root.recalcular()
+                        on_text: root.regerar_vencs()
                     Rotulo:
                         id: previa
                         markup: True
+                    BoxLayout:
+                        id: lista_parc
+                        orientation: 'vertical'
+                        size_hint_y: None
+                        height: self.minimum_height
+                        spacing: dp(4)
                 Rotulo:
                     text: 'Observação (opcional)'
                 Campo:
@@ -852,12 +895,10 @@ KV = r"""
             height: dp(56)
             padding: dp(6), dp(4)
             spacing: dp(6)
-            Campo:
+            CampoData:
                 id: d1
-                hint_text: 'de dd/mm/aaaa'
-            Campo:
+            CampoData:
                 id: d2
-                hint_text: 'até dd/mm/aaaa'
             Botao:
                 text: 'OK'
                 size_hint_x: None
@@ -898,12 +939,10 @@ KV = r"""
                     size_hint_y: None
                     height: dp(48)
                     spacing: dp(6)
-                    Campo:
+                    CampoData:
                         id: d1
-                        hint_text: 'de dd/mm/aaaa'
-                    Campo:
+                    CampoData:
                         id: d2
-                        hint_text: 'até dd/mm/aaaa'
                 Botao:
                     text: 'Vendas no período'
                     on_release: root.periodo('vendas')
@@ -1390,6 +1429,36 @@ class TelaNovaVenda(Tela):
 
     def on_kv_post(self, *a):
         self.itens = []
+        self.vencs = []
+        # o bloco de parcelas só entra na tela quando "Parcelado" está marcado
+        self._card = self.ids.card_parc.__self__
+        self._card.parent.remove_widget(self._card)
+
+    def on_parcelado(self, *a):
+        if not hasattr(self, "_card"):
+            return
+        caixa = self.ids.caixa_parc
+        if self.parcelado and self._card.parent is None:
+            caixa.add_widget(self._card)
+        elif not self.parcelado and self._card.parent is not None:
+            caixa.remove_widget(self._card)
+        self.recalcular()
+
+    def regerar_vencs(self, *a):
+        """Recalcula as datas mensais a partir do 1º vencimento."""
+        self.vencs = []
+        self.recalcular()
+
+    def mudar_venc(self, i):
+        app = App.get_running_app()
+
+        def ok(d):
+            if i < len(self.vencs):
+                self.vencs[i] = d.isoformat()
+                self.vencs_editados = True
+                self.recalcular()
+        app.escolher_data(self.vencs[i], ok,
+                          titulo=f"Vencimento da parcela {i + 1}")
 
     def abrir(self, cid=None, **kw):
         app = App.get_running_app()
@@ -1414,6 +1483,7 @@ class TelaNovaVenda(Tela):
         self.ids.meio.values = meios
         self.ids.meio.text = meios[0] if meios else ""
         self.ids.venc.text = data_br(db.somar_meses(date.today(), 1).isoformat())
+        self.vencs = []
         self.ids.ab_avista.state = "down"
         self.parcelado = False
         self.ids.rolagem.scroll_y = 1
@@ -1503,13 +1573,22 @@ class TelaNovaVenda(Tela):
             self.ids.previa.text = "[color=#C62828]Data de vencimento inválida.[/color]"
             return
         vals = db.dividir_parcelas(tot - ent, n)
-        linhas = []
+        if len(self.vencs) != n:
+            self.vencs = [db.somar_meses(pv, i).isoformat() for i in range(n)]
+        txt = "[b]Parcelas[/b] (toque numa data para mudar o vencimento)"
         if ent:
-            linhas.append(f"Entrada hoje: {fmt(ent)}")
+            txt += f"\nEntrada hoje: {fmt(ent)}"
+        self.ids.previa.text = txt
+        from kivy.factory import Factory
+        lista = self.ids.lista_parc
+        lista.clear_widgets()
         for i, v in enumerate(vals):
-            linhas.append(f"{i + 1}/{n}  {data_br(db.somar_meses(pv, i).isoformat())}"
-                          f"  {fmt(v)}")
-        self.ids.previa.text = "[b]Parcelas:[/b]\n" + "\n".join(linhas)
+            bt = Factory.CampoData(
+                text=f"{i + 1}/{n}   {data_br(self.vencs[i])}   {fmt(v)}",
+                font_size=sp(16))
+            bt.fbind("on_release", lambda *_, i=i: self.mudar_venc(i))
+            bt.escolha_manual = True
+            lista.add_widget(bt)
 
     def salvar(self):
         app = App.get_running_app()
@@ -1534,9 +1613,12 @@ class TelaNovaVenda(Tela):
             if self.parcelado:
                 ent = reais_para_centavos(self.ids.entrada.text) \
                     if self.ids.entrada.text.strip() else 0
-                kw.update(forma="parcelado", entrada_c=ent,
-                          n_parcelas=int(self.ids.nparc.text),
-                          primeiro_venc=data_iso(self.ids.venc.text))
+                n = int(self.ids.nparc.text)
+                if len(self.vencs) != n:
+                    self.regerar_vencs()
+                kw.update(forma="parcelado", entrada_c=ent, n_parcelas=n,
+                          primeiro_venc=data_iso(self.ids.venc.text),
+                          vencimentos=list(self.vencs) or None)
             else:
                 kw.update(forma="avista")
             vid = app.db.registrar_venda(**kw)
@@ -1920,7 +2002,7 @@ class Caderneta(App):
     logo = StringProperty("")
     negocio = StringProperty("")
     subtitulo = StringProperty("")
-    versao = StringProperty("1.0")
+    versao = StringProperty("1.1")
 
     def build(self):
         self.title = "Caderneta de Vendas"
@@ -2163,6 +2245,107 @@ class Caderneta(App):
         bt_novo.bind(on_release=novo)
         p.open()
 
+    def escolher_data(self, alvo, callback=None, titulo="Escolha a data"):
+        """Calendário. alvo: um CampoData (recebe a data escolhida no texto)
+        ou uma data ISO inicial. callback(date) é chamado ao confirmar."""
+        import calendar as cal
+        from kivy.factory import Factory
+        from kivy.uix.gridlayout import GridLayout
+        campo = None
+        if isinstance(alvo, Button):
+            if getattr(alvo, "escolha_manual", False):
+                return
+            campo = alvo
+            inicial = alvo.text
+        else:
+            inicial = alvo or ""
+        try:
+            sel = date.fromisoformat(data_iso(inicial)) if "/" in inicial \
+                else date.fromisoformat(inicial)
+        except ValueError:
+            sel = date.today()
+        estado = {"ano": sel.year, "mes": sel.month, "sel": sel}
+        MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+                 "Julho", "Agosto", "Setembro", "Outubro", "Novembro",
+                 "Dezembro"]
+
+        bx = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(6))
+        topo = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(6))
+        b_ant = Factory.BotaoSec(text="<", size_hint_x=None, width=dp(56))
+        rot = Label(bold=True, font_size=sp(18), color=self.cor)
+        b_prox = Factory.BotaoSec(text=">", size_hint_x=None, width=dp(56))
+        for w in (b_ant, rot, b_prox):
+            topo.add_widget(w)
+        bx.add_widget(topo)
+        sem = GridLayout(cols=7, size_hint_y=None, height=dp(26))
+        for d in ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"):
+            sem.add_widget(Label(text=d, font_size=sp(13),
+                                 color=get_color_from_hex("#757575")))
+        bx.add_widget(sem)
+        grade = GridLayout(cols=7, spacing=dp(3))
+        bx.add_widget(grade)
+        atalhos = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        b_hoje = Factory.BotaoSec(text="Hoje")
+        b_mais = Factory.BotaoSec(text="+30 dias")
+        atalhos.add_widget(b_hoje)
+        atalhos.add_widget(b_mais)
+        bx.add_widget(atalhos)
+        linha = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        b_canc = Factory.BotaoSec(text="Cancelar")
+        b_ok = Factory.Botao(text="OK")
+        linha.add_widget(b_canc)
+        linha.add_widget(b_ok)
+        bx.add_widget(linha)
+        p = self._popup(titulo, bx, dp(560))
+        hoje_d = date.today()
+
+        def desenhar(*a):
+            ano, mes, sl = estado["ano"], estado["mes"], estado["sel"]
+            rot.text = f"{MESES[mes - 1]} {ano}"
+            grade.clear_widgets()
+            for semana in cal.Calendar(0).monthdayscalendar(ano, mes):
+                for dia in semana:
+                    if dia == 0:
+                        grade.add_widget(Label())
+                        continue
+                    d = date(ano, mes, dia)
+                    escolhido = d == sl
+                    bt = Button(text=str(dia), font_size=sp(17),
+                                background_normal="", bold=escolhido or d == hoje_d,
+                                background_color=self.cor if escolhido
+                                else get_color_from_hex("#FFFFFF"),
+                                color=(1, 1, 1, 1) if escolhido else
+                                (self.cor if d == hoje_d
+                                 else get_color_from_hex("#212121")))
+                    bt.bind(on_release=lambda w, d=d: escolher(d))
+                    grade.add_widget(bt)
+
+        def escolher(d):
+            estado.update(sel=d, ano=d.year, mes=d.month)
+            desenhar()
+
+        def mudar_mes(k):
+            m = db.somar_meses(date(estado["ano"], estado["mes"], 1), k)
+            estado.update(ano=m.year, mes=m.month)
+            desenhar()
+
+        def confirmar(*a):
+            p.dismiss()
+            if campo is not None:
+                campo.text = data_br(estado["sel"].isoformat())
+            if callback:
+                callback(estado["sel"])
+
+        b_ant.bind(on_release=lambda *_: mudar_mes(-1))
+        b_prox.bind(on_release=lambda *_: mudar_mes(1))
+        b_hoje.bind(on_release=lambda *_: escolher(hoje_d))
+        b_mais.bind(on_release=lambda *_: escolher(
+            estado["sel"] + __import__("datetime").timedelta(days=30)))
+        b_canc.bind(on_release=lambda *_: p.dismiss())
+        b_ok.bind(on_release=confirmar)
+        desenhar()
+        p.open()
+
     def popup_parcela(self, pid):
         from kivy.factory import Factory
         b = self.db
@@ -2214,7 +2397,7 @@ class Caderneta(App):
             c_val.add_widget(valor)
             c_dt = BoxLayout(orientation="vertical")
             c_dt.add_widget(Factory.Rotulo(text="Data", font_size=sp(13)))
-            dt = Factory.Campo(text=data_br(hoje()))
+            dt = Factory.CampoData(text=data_br(hoje()))
             c_dt.add_widget(dt)
             g1.add_widget(c_val)
             g1.add_widget(c_dt)
@@ -2224,10 +2407,25 @@ class Caderneta(App):
             bx.add_widget(meio)
             bx.add_widget(BoxLayout())
             b_ok = Factory.Botao(text="Confirmar recebimento", height=dp(54))
+            linha2 = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+            b_venc = Factory.BotaoSec(text="Mudar vencimento")
             b_ven = Factory.BotaoSec(text="Abrir venda")
+            linha2.add_widget(b_venc)
+            linha2.add_widget(b_ven)
             bx.add_widget(b_ok)
-            bx.add_widget(b_ven)
-            p = self._popup("Dar baixa na parcela", bx, dp(540))
+            bx.add_widget(linha2)
+            p = self._popup("Dar baixa na parcela", bx, dp(560))
+
+            def novo_venc(*a):
+                p.dismiss()
+
+                def ok(d):
+                    b.alterar_vencimento(pid, d.isoformat())
+                    self.aviso(f"Novo vencimento: {data_br(d.isoformat())}")
+                    self.sm.current_screen.atualizar()
+                self.escolher_data(pc["vencimento"], ok,
+                                   titulo="Novo vencimento da parcela")
+            b_venc.bind(on_release=novo_venc)
 
             def confirmar(*a):
                 try:
