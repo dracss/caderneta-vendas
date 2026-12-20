@@ -5,8 +5,9 @@ Aplicativo Android para quem vende por conta própria (roupas, cosméticos, joia
 ## O que o app faz
 
 - Cadastro de clientes com telefone, endereço e observações. A lista mostra o saldo de cada um e marca em vermelho quem tem parcela atrasada.
-- Venda com vários produtos, quantidade, categoria e desconto. Pagamento à vista ou parcelado (fiado), com entrada opcional, de 1 a 24 parcelas mensais e data do primeiro vencimento. A prévia das parcelas aparece antes de salvar.
-- Baixa de parcela com valor total ou parcial, data e meio de pagamento. Dá para desfazer um pagamento lançado por engano.
+- Venda com vários produtos, quantidade, categoria e desconto. Pagamento à vista ou parcelado (fiado), com entrada opcional e de 1 a 24 parcelas mensais. As datas de vencimento podem ser trocadas uma a uma no calendário. A prévia das parcelas aparece antes de salvar.
+- Baixa de parcela com valor total ou parcial, data (escolhida no calendário) e meio de pagamento. Dá para desfazer um pagamento lançado por engano e mudar o vencimento de uma parcela.
+- Recebimento de qualquer valor: na tela do cliente, "Receber pagamento" aceita um valor livre e abate das parcelas mais antigas para as mais novas, mesmo que sejam de compras diferentes. Na baixa de uma parcela, o que passar do valor dela vai para as próximas.
 - Recibo e cobrança pelo WhatsApp: o app abre a conversa do cliente com a mensagem pronta (parcelas em aberto, total e chave Pix).
 - Cupom de venda com a sua logo, nome da loja, itens, parcelas e Pix. Sai como imagem para mandar pelo WhatsApp ou como texto.
 - Relatórios: geral (a receber, em atraso, vendas e recebimentos dos últimos 6 meses, maiores devedores), contas a receber, extrato por cliente, vendas por período (com totais por categoria e maiores compradores) e recebimentos por período (separados por meio de pagamento). Cada relatório pode ser compartilhado como texto ou imagem.

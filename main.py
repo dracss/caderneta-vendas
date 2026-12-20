@@ -557,6 +557,10 @@ KV = r"""
                         halign: 'left'
                         valign: 'middle'
                         markup: True
+                Botao:
+                    text: 'Receber pagamento'
+                    height: dp(54)
+                    on_release: app.receber_cliente(root.cid)
                 GridLayout:
                     cols: 2
                     spacing: dp(8)
@@ -2002,7 +2006,7 @@ class Caderneta(App):
     logo = StringProperty("")
     negocio = StringProperty("")
     subtitulo = StringProperty("")
-    versao = StringProperty("1.1")
+    versao = StringProperty("1.2")
 
     def build(self):
         self.title = "Caderneta de Vendas"
@@ -2405,6 +2409,26 @@ class Caderneta(App):
             meios = b.lista_cfg("meios")
             meio = Factory.Escolha(text=meios[0] if meios else "", values=meios)
             bx.add_widget(meio)
+            dica = Factory.Rotulo(markup=True, font_size=sp(13), color=get_color_from_hex("#616161"),
+                                  text="Pode receber menos ou mais que a parcela. "
+                                       "O que passar abate as próximas parcelas do cliente.")
+            bx.add_widget(dica)
+
+            def ver_valor(*a):
+                try:
+                    vc = reais_para_centavos(valor.text)
+                except ValueError:
+                    return
+                if vc > falta:
+                    try:
+                        plano = b.plano_recebimento(pc["cliente_id"], vc, pid)
+                        dica.text = (f"[color={VERDE}]Sobra de {fmt(vc - falta)} vai para "
+                                     f"{len(plano) - 1} outra(s) parcela(s).[/color]")
+                    except ValueError as e:
+                        dica.text = f"[color={VERMELHO}]{e}[/color]"
+                elif vc < falta:
+                    dica.text = f"Pagamento parcial: ficará faltando {fmt(falta - vc)}."
+            valor.bind(text=ver_valor)
             bx.add_widget(BoxLayout())
             b_ok = Factory.Botao(text="Confirmar recebimento", height=dp(54))
             linha2 = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
@@ -2414,7 +2438,7 @@ class Caderneta(App):
             linha2.add_widget(b_ven)
             bx.add_widget(b_ok)
             bx.add_widget(linha2)
-            p = self._popup("Dar baixa na parcela", bx, dp(560))
+            p = self._popup("Dar baixa na parcela", bx, dp(610))
 
             def novo_venc(*a):
                 p.dismiss()
@@ -2431,6 +2455,14 @@ class Caderneta(App):
                 try:
                     vc = reais_para_centavos(valor.text)
                     d = data_iso(dt.text)
+                    if vc > falta:
+                        plano = b.receber_valor(pc["cliente_id"], vc, d,
+                                                meio.text, primeira=pid)
+                        p.dismiss()
+                        self.sm.current_screen.atualizar()
+                        self.apos_recebimento(pc["cliente_id"], plano, vc, d,
+                                              meio.text)
+                        return
                     resto = b.dar_baixa(pid, vc, d, meio.text)
                 except ValueError as e:
                     self.aviso(str(e) if str(e) and "could not" not in str(e)
@@ -2447,6 +2479,114 @@ class Caderneta(App):
         b_ven.bind(on_release=lambda *_: (p.dismiss(),
                                           self.ir("venda", vid=pc["venda_id"])))
         p.open()
+
+    def receber_cliente(self, cid):
+        """Recebe um valor livre do cliente e distribui pelas parcelas
+        abertas, das mais antigas para as mais novas."""
+        from kivy.factory import Factory
+        b = self.db
+        c = b.cliente(cid)
+        saldo = b.saldo_cliente(cid)
+        abertas = b.parcelas("abertas", cliente_id=cid)
+        if saldo <= 0 or not abertas:
+            self.aviso("Este cliente não tem parcelas em aberto.")
+            return
+        vendas = len({p["venda_id"] for p in abertas})
+        bx = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        bx.add_widget(Factory.Rotulo(
+            markup=True, font_size=sp(15),
+            text=(f"[b]{c['nome']}[/b]\nSaldo devedor: [b][color={VERMELHO}]"
+                  f"{fmt(saldo)}[/color][/b]\n{len(abertas)} parcela(s) em aberto"
+                  f" em {vendas} compra(s)")))
+        g1 = BoxLayout(size_hint_y=None, height=dp(70), spacing=dp(8))
+        c_val = BoxLayout(orientation="vertical")
+        c_val.add_widget(Factory.Rotulo(text="Valor recebido", font_size=sp(13)))
+        valor = Factory.Campo(hint_text="0,00", input_type="number")
+        c_val.add_widget(valor)
+        c_dt = BoxLayout(orientation="vertical")
+        c_dt.add_widget(Factory.Rotulo(text="Data", font_size=sp(13)))
+        dt = Factory.CampoData(text=data_br(hoje()))
+        c_dt.add_widget(dt)
+        g1.add_widget(c_val)
+        g1.add_widget(c_dt)
+        bx.add_widget(g1)
+        b_tudo = Factory.BotaoSec(text=f"Quitar tudo ({fmt(saldo)})")
+        bx.add_widget(b_tudo)
+        meios = b.lista_cfg("meios")
+        meio = Factory.Escolha(text=meios[0] if meios else "", values=meios)
+        bx.add_widget(meio)
+        from kivy.uix.scrollview import ScrollView
+        sv = ScrollView()
+        previa = Factory.Rotulo(markup=True, font_size=sp(14),
+                                text="Digite o valor para ver como ele será "
+                                     "abatido (das parcelas mais antigas para "
+                                     "as mais novas).")
+        sv.add_widget(previa)
+        bx.add_widget(sv)
+        b_ok = Factory.Botao(text="Confirmar recebimento", height=dp(54))
+        bx.add_widget(b_ok)
+        p = self._popup("Receber pagamento", bx, dp(640))
+
+        def ver(*a):
+            try:
+                vc = reais_para_centavos(valor.text)
+                plano = b.plano_recebimento(cid, vc)
+            except ValueError as e:
+                previa.text = (f"[color={VERMELHO}]{e}[/color]"
+                               if valor.text.strip() and "could not" not in str(e)
+                               else "")
+                return
+            linhas = ["[b]Será abatido assim:[/b]"]
+            for it in plano:
+                st = ("quita" if it["falta"] == 0
+                      else f"parcial, fica {fmt(it['falta'])}")
+                linhas.append(f"Compra nº {it['venda_id']}, parcela {it['rotulo']} "
+                              f"({data_br(it['vencimento'])}): {fmt(it['aplicado'])}"
+                              f", {st}")
+            linhas.append(f"Saldo depois: [b]{fmt(saldo - vc)}[/b]")
+            previa.text = "\n".join(linhas)
+        valor.bind(text=ver)
+        b_tudo.bind(on_release=lambda *_: setattr(valor, "text", fmt_num(saldo)))
+
+        def confirmar(*a):
+            try:
+                vc = reais_para_centavos(valor.text)
+                d = data_iso(dt.text)
+                plano = b.receber_valor(cid, vc, d, meio.text)
+            except ValueError as e:
+                self.aviso(str(e) if "could not" not in str(e)
+                           else "Valor ou data inválidos.")
+                return
+            p.dismiss()
+            self.sm.current_screen.atualizar()
+            self.apos_recebimento(cid, plano, vc, d, meio.text)
+        b_ok.bind(on_release=confirmar)
+        p.open()
+
+    def apos_recebimento(self, cid, plano, valor_c, data, meio):
+        quitadas = sum(1 for it in plano if it["falta"] == 0)
+        msg = (f"Recebido {fmt(valor_c)}.\n{quitadas} parcela(s) quitada(s)"
+               + (", 1 com pagamento parcial." if plano[-1]["falta"] else ".")
+               + "\n\nDeseja enviar o recibo ao cliente?")
+        self.confirmar(msg, lambda: self.enviar_recibo_valor(
+            cid, plano, valor_c, data, meio), texto_ok="Enviar recibo")
+
+    def enviar_recibo_valor(self, cid, plano, valor_c, data, meio):
+        b = self.db
+        c = b.cliente(cid)
+        linhas = [f"*RECIBO - {b.cfg('negocio')}*", "",
+                  f"Recebi de {c['nome']} o valor de *{fmt(valor_c)}* em "
+                  f"{data_br(data)}" + (f" ({meio})" if meio else "") + ".",
+                  "", "Abatido em:"]
+        for it in plano:
+            st = "quitada" if it["falta"] == 0 else f"resta {fmt(it['falta'])}"
+            linhas.append(f"• Compra nº {it['venda_id']}, parcela {it['rotulo']}: "
+                          f"{fmt(it['aplicado'])} ({st})")
+        saldo = b.saldo_cliente(cid)
+        linhas += ["", f"Saldo total em aberto: {fmt(saldo)}" if saldo > 0
+                   else "Você não tem mais débitos comigo. Obrigado(a)!"]
+        linhas += ["", b.cfg("vendedor") or b.cfg("negocio")]
+        self.whatsapp(c["telefone"], "\n".join(linhas))
 
     def enviar_recibo(self, pid):
         b = self.db

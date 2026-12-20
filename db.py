@@ -450,6 +450,51 @@ class Banco:
         self.con.commit()
         return saldo - v
 
+    def plano_recebimento(self, cid, valor_c, primeira=None):
+        """Distribui um valor pelas parcelas abertas do cliente, das mais
+        antigas para as mais novas (começando por `primeira`, se dada).
+        Não grava nada; devolve a lista do que seria abatido."""
+        valor_c = int(valor_c)
+        if valor_c <= 0:
+            raise ValueError("Informe um valor maior que zero.")
+        ps = list(self.parcelas("abertas", cliente_id=cid))
+        if primeira:
+            ps.sort(key=lambda p: (p["id"] != primeira, p["vencimento"],
+                                   p["venda_id"], p["numero"]))
+        total = sum(p["valor_c"] - p["pago_c"] for p in ps)
+        if total <= 0:
+            raise ValueError("Este cliente não tem parcelas em aberto.")
+        if valor_c > total:
+            raise ValueError("O valor passa do saldo devedor do cliente "
+                             f"({fmt(total)}).")
+        plano, resta = [], valor_c
+        for p in ps:
+            if resta <= 0:
+                break
+            falta = p["valor_c"] - p["pago_c"]
+            v = min(falta, resta)
+            resta -= v
+            plano.append({"pid": p["id"], "venda_id": p["venda_id"],
+                          "rotulo": _rotulo(self, p),
+                          "vencimento": p["vencimento"], "aplicado": v,
+                          "falta": falta - v})
+        return plano
+
+    def receber_valor(self, cid, valor_c, data=None, meio="", primeira=None):
+        """Grava o recebimento distribuído (ver plano_recebimento)."""
+        plano = self.plano_recebimento(cid, valor_c, primeira)
+        try:
+            for it in plano:
+                self.con.execute(
+                    "INSERT INTO pagamentos(parcela_id, data, valor_c, meio)"
+                    " VALUES(?,?,?,?)", (it["pid"], data or hoje(),
+                                         it["aplicado"], meio))
+            self.con.commit()
+        except Exception:
+            self.con.rollback()
+            raise
+        return plano
+
     def alterar_vencimento(self, pid, iso):
         date.fromisoformat(iso)
         self.con.execute("UPDATE parcelas SET vencimento=? WHERE id=?",
