@@ -1,0 +1,6 @@
+.buildozer/
+bin/
+saida/
+__pycache__/
+*.pyc
+*.db
