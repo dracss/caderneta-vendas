@@ -2089,7 +2089,7 @@ class Caderneta(App):
     logo = StringProperty("")
     negocio = StringProperty("")
     subtitulo = StringProperty("")
-    versao = StringProperty("1.3")
+    versao = StringProperty("1.4")
 
     def build(self):
         self.title = "Caderneta de Vendas"
